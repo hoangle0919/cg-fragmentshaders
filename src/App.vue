@@ -9,6 +9,9 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { VideoTexture } from '@babylonjs/core/Materials/Textures/videoTexture';
+// Babylon 9 tree-shakes these off the Engine prototype; VideoTexture needs them
+import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
+import '@babylonjs/core/Engines/Extensions/engine.videoTexture';
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
@@ -35,7 +38,7 @@ let data = reactive({
 function createShaderMaterial(shader, scene) {
     let material = new ShaderMaterial(shader, scene, BASE_URL + 'shaders/' + shader, {
         attributes: ['position', 'uv'],
-        uniforms: ['worldViewProjection'],
+        uniforms: ['worldViewProjection', 'time'],
         samplers: ['image']
     });
     material.backFaceCulling = false;
@@ -182,11 +185,19 @@ onMounted(() => {
     // Assign triangle a material
     rect.material = data.materials.standard;
 
+    // Wall-clock start, so 'time' is measured in real seconds rather than
+    // counted in frames - a 120Hz display must not animate at double speed
+    const start_time = performance.now();
+
     // Animation function - called before each frame gets rendered
     data.scene.onBeforeRenderObservable.add(() => {
         if (data.filter !== rect.material.name) {
             rect.material = data.materials[data.filter];
         }
+
+        // Seconds elapsed since load - drives the ripple wave
+        let elapsed_seconds = (performance.now() - start_time) / 1000.0;
+        data.materials[data.filter].setFloat('time', elapsed_seconds);
 
         if (data.textures[data.selected_texture] !== null) {
             data.materials[data.filter].setTexture('image', data.textures[data.selected_texture]);
